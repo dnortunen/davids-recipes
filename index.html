@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>David's Recipe Book</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Georgia,serif;background:#faf8f4;color:#2c2416;min-height:100vh}
+header{background:#2c2416;color:#faf8f4;padding:1.25rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header h1{font-size:1.4rem;font-weight:normal;letter-spacing:.04em}
+header span{font-size:.8rem;color:#a89070}
+.controls{background:#fff;border-bottom:1px solid #e8e0d0;padding:.75rem 1.5rem;display:flex;flex-direction:column;gap:.5rem;position:sticky;top:0;z-index:10}
+.search-row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.search-row input{flex:1;min-width:120px;height:34px;border:1px solid #d0c8b8;border-radius:4px;padding:0 10px;font-size:13px;background:#faf8f4;font-family:Georgia,serif}
+.search-row input:focus{outline:none;border-color:#8b6914}
+.btn{height:34px;padding:0 14px;border-radius:4px;font-size:13px;white-space:nowrap;cursor:pointer;border:1px solid #d0c8b8;background:#faf8f4;color:#2c2416;font-family:Georgia,serif;transition:all .2s}
+.btn:hover{border-color:#8b6914;color:#8b6914}
+.btn-gold{background:#8b6914;color:#fff;border-color:#8b6914}
+.btn-gold:hover{background:#6b5010;border-color:#6b5010;color:#fff}
+#cartBtn.has-items{background:#8b6914;color:#fff;border-color:#8b6914}
+.filter-row{display:flex;gap:4px;flex-wrap:wrap}
+.fb{padding:3px 10px;border-radius:20px;border:1px solid #d0c8b8;font-size:11px;cursor:pointer;background:#fff;color:#6b5a3e;font-family:Georgia,serif;transition:all .15s}
+.fb:hover{border-color:#8b6914;color:#8b6914}
+.fb.active{background:#8b6914;color:#fff;border-color:#8b6914}
+.count{font-size:11px;color:#9b8a6e;padding:.25rem 1.5rem .1rem}
+.table-wrap{overflow-x:auto;padding:0 1rem 2rem}
+table{width:100%;border-collapse:collapse}
+.card-list{display:none;flex-direction:column;gap:8px;padding:0 1rem 2rem}
+.recipe-card{background:#fff;border:1px solid #e8e0d0;border-radius:6px;padding:.75rem 1rem;cursor:pointer}
+.recipe-card:active{background:#fff7ee}
+.card-name{font-weight:bold;font-size:14px;color:#2c2416;margin-bottom:6px}
+.card-meta{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.card-actions{display:flex;gap:6px;margin-top:6px}
+.card-actions button{font-size:11px;padding:3px 10px;border-radius:3px;cursor:pointer;border:1px solid #d0c8b8;background:#faf8f4;font-family:Georgia,serif}
+.card-actions .del-btn:hover{border-color:#c0392b;color:#c0392b}
+thead th{font-size:10px;font-weight:normal;color:#9b8a6e;text-transform:uppercase;letter-spacing:.08em;padding:8px 10px;text-align:left;border-bottom:2px solid #e8e0d0;cursor:pointer;white-space:nowrap;background:#faf8f4}
+thead th:hover{color:#8b6914}
+thead th.sorted{color:#8b6914}
+tbody tr{border-bottom:1px solid #f0e8d8;cursor:pointer;transition:background .1s}
+tbody tr:hover{background:#fff7ee}
+tbody td{padding:9px 10px;font-size:13px}
+.td-name{font-weight:bold;color:#2c2416}
+.td-actions{white-space:nowrap;text-align:right}
+.td-actions button{font-size:11px;padding:2px 8px;border-radius:3px;cursor:pointer;border:1px solid #d0c8b8;background:#faf8f4;font-family:Georgia,serif;margin-left:4px}
+.td-actions button:hover{border-color:#8b6914;color:#8b6914}
+.td-actions .del-btn:hover{border-color:#c0392b;color:#c0392b}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:3px;background:#f0e8d8;color:#6b5a3e;font-family:Georgia,serif}
+.tag.hot{background:#fdf0e8;color:#8b3a0f}
+.tag.veryhot{background:#fde8e8;color:#8b0f0f}
+.tag.mild{background:#edf5e8;color:#2e6b0f}
+.col-name{width:28%}.col-cuisine{width:10%}.col-protein{width:9%}.col-meal{width:11%}.col-method{width:16%}.col-spice{width:11%}.col-actions{width:10%}
+
+/* Panels */
+.panel-wrap{display:none;padding:0 1rem 1rem}
+.panel-wrap.open{display:block}
+.panel{background:#fff;border:1px solid #e8e0d0;border-radius:6px;max-width:760px;margin:0 auto;overflow:hidden}
+.panel-header{background:#2c2416;color:#faf8f4;padding:1rem 1.25rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.panel-title{font-size:1.1rem;font-weight:normal;line-height:1.35}
+.panel-close{background:none;border:none;cursor:pointer;color:#a89070;font-size:22px;line-height:1;padding:0;flex-shrink:0;font-family:Georgia,serif}
+.panel-close:hover{color:#faf8f4}
+.panel-tags{display:flex;gap:5px;flex-wrap:wrap;padding:.75rem 1.25rem;border-bottom:1px solid #f0e8d8;background:#faf8f4}
+.panel-body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.panel-col{padding:1rem 1.25rem}
+.panel-col:first-child{border-right:1px solid #f0e8d8}
+.sec-label{font-size:10px;color:#9b8a6e;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem}
+.ing-list{list-style:none}
+.ing-list li{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid #f5f0e8;font-size:13px;cursor:pointer;line-height:1.4}
+.ing-list li:last-child{border-bottom:none}
+.ing-list li.sel{color:#8b6914}
+.chk{width:14px;height:14px;border:1px solid #d0c8b8;border-radius:2px;flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:9px;background:#fff;font-family:Arial,sans-serif}
+.sel .chk{background:#8b6914;border-color:#8b6914;color:#fff}
+.instructions{font-size:13px;line-height:1.75;color:#2c2416;white-space:pre-wrap}
+.add-all-btn{display:inline-block;margin-top:.75rem;font-size:11px;padding:5px 12px;border-radius:3px;cursor:pointer;border:1px solid #d0c8b8;background:#faf8f4;font-family:Georgia,serif;color:#6b5a3e}
+.add-all-btn:hover{border-color:#8b6914;color:#8b6914}
+.panel-footer{padding:.75rem 1.25rem;border-top:1px solid #f0e8d8;display:flex;gap:8px;background:#faf8f4}
+
+/* Cart */
+.cart-section{margin-bottom:1rem}
+.cart-recipe-name{font-size:11px;color:#9b8a6e;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.cart-items{list-style:none;columns:2;column-gap:16px}
+.cart-items li{font-size:13px;color:#2c2416;padding:2px 0;break-inside:avoid;display:flex;gap:5px}
+.cart-items li::before{content:"--";color:#d0c8b8;flex-shrink:0}
+.empty{font-size:13px;color:#b0a088;font-style:italic}
+.cart-actions{display:flex;gap:8px;margin-top:1rem;padding-top:1rem;border-top:1px solid #f0e8d8;flex-wrap:wrap}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;padding:1.25rem}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group.full{grid-column:1/-1}
+.form-group label{font-size:11px;color:#9b8a6e;text-transform:uppercase;letter-spacing:.06em}
+.form-group input,.form-group select,.form-group textarea{border:1px solid #d0c8b8;border-radius:4px;padding:6px 10px;font-size:13px;font-family:Georgia,serif;background:#faf8f4;color:#2c2416}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:none;border-color:#8b6914}
+.form-group textarea{resize:vertical;min-height:80px}
+#formIngredients{min-height:120px}
+.form-hint{font-size:11px;color:#b0a088;margin-top:2px}
+
+/* Ratings */
+.ratings-section{padding:.75rem 1.25rem;border-top:1px solid #f0e8d8;background:#faf8f4}
+.ratings-title{font-size:10px;color:#9b8a6e;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.6rem}
+.ratings-grid{display:flex;flex-wrap:wrap;gap:.75rem}
+.rating-row{display:flex;align-items:center;gap:8px;min-width:160px}
+.rating-name{font-size:12px;color:#6b5a3e;width:65px;font-family:Georgia,serif}
+.stars{display:flex;gap:2px}
+.star{font-size:18px;cursor:pointer;color:#d0c8b8;transition:color .1s;line-height:1}
+.star.filled{color:#8b6914}
+.star:hover{color:#c49a20}
+.rating-val{font-size:11px;color:#9b8a6e;margin-left:2px}
+/* Loading */
+.loading{text-align:center;padding:3rem;color:#9b8a6e;font-style:italic}
+.status-bar{font-size:12px;color:#6b9b3e;padding:.25rem 1.5rem;display:none}
+.status-bar.error{color:#c0392b}
+
+@media(max-width:600px){
+  .panel-body{grid-template-columns:1fr}
+  .panel-col:first-child{border-right:none;border-bottom:1px solid #f0e8d8}
+  .form-grid{grid-template-columns:1fr}
+  .form-group.full{grid-column:1}
+  header h1{font-size:1.1rem}
+  .cart-items{columns:1}
+}
+.is-mobile .table-wrap{display:none}
+.is-mobile .card-list{display:flex}
+.is-mobile .panel-body{grid-template-columns:1fr}
+.is-mobile .panel-col:first-child{border-right:none;border-bottom:1px solid #f0e8d8}
+.is-mobile .form-grid{grid-template-columns:1fr}
+.is-mobile .form-group.full{grid-column:1}
+.is-mobile .cart-items{columns:1}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>David's Recipe Book</h1>
+  <span id="recipeCount">Loading...</span>
+</header>
+
+<div class="controls">
+  <div class="search-row">
+    <input type="text" id="search" placeholder="Search names, ingredients, instructions..." oninput="render()">
+    <button class="btn" id="cartBtn" onclick="toggleCart()">Shopping list</button>
+    <button class="btn btn-gold" onclick="openForm()">+ Add Recipe</button>
+  </div>
+  <div class="filter-row" id="cuisineF"></div>
+  <div class="filter-row" id="proteinF"></div>
+  <div class="filter-row" id="mealF"></div>
+</div>
+
+<div class="status-bar" id="statusBar"></div>
+<div class="count" id="count"></div>
+
+<div class="table-wrap" id="tableWrap">
+  <table>
+    <thead><tr>
+      <th class="col-name" onclick="sortBy('name')">Recipe <span id="a-name"></span></th>
+      <th class="col-cuisine" onclick="sortBy('cuisine')">Cuisine <span id="a-cuisine"></span></th>
+      <th class="col-protein" onclick="sortBy('protein')">Protein <span id="a-protein"></span></th>
+      <th class="col-meal" onclick="sortBy('meal')">Meal Type <span id="a-meal"></span></th>
+      <th class="col-method" onclick="sortBy('method')">Method <span id="a-method"></span></th>
+      <th class="col-spice" onclick="sortBy('spice')">Spice <span id="a-spice"></span></th>
+      <th class="col-actions" onclick="sortBy('avg_rating')" style="cursor:pointer">Rating <span id="a-avg_rating"></span></th>
+    </tr></thead>
+    <tbody id="tbody"><tr><td colspan="7" class="loading">Loading recipes...</td></tr></tbody>
+  </table>
+</div>
+<div class="card-list" id="cardList"></div>
+
+<!-- Recipe view panel -->
+<div class="panel-wrap" id="recipePanel">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title" id="mTitle"></div>
+      <button class="panel-close" onclick="closeRecipe()">X</button>
+    </div>
+    <div class="panel-tags" id="mTags"></div>
+    <div class="panel-body">
+      <div class="panel-col">
+        <div class="sec-label">Ingredients <span style="font-size:10px;font-weight:normal;color:#b0a088">(click to add to list)</span></div>
+        <ul class="ing-list" id="mIngs"></ul>
+        <button class="add-all-btn" onclick="addAll()">+ Add all to shopping list</button>
+      </div>
+      <div class="panel-col">
+        <div class="sec-label">Instructions</div>
+        <div class="instructions" id="mInstr"></div>
+      </div>
+    </div>
+    <div class="ratings-section">
+      <div class="ratings-title">Family Ratings</div>
+      <div class="ratings-grid" id="mRatings"></div>
+    </div>
+    <div class="panel-footer">
+      <button class="btn btn-gold" onclick="editCurrent()">Edit Recipe</button>
+      <button class="btn" onclick="closeRecipe()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cart panel -->
+<div class="panel-wrap" id="cartPanel">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">Shopping List</div>
+      <button class="panel-close" onclick="closeCart()">X</button>
+    </div>
+    <div class="panel-col" style="padding:1.25rem">
+      <div id="cartBody"><p class="empty">Open a recipe and click ingredients to add them here.</p></div>
+      <div class="cart-actions">
+        <button class="btn" onclick="copyCart()">Copy list</button>
+        <button class="btn" onclick="printCart()">Print</button>
+        <button class="btn" onclick="clearCart()">Clear all</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit form panel -->
+<div class="panel-wrap" id="formPanel">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title" id="formTitle">Add New Recipe</div>
+      <button class="panel-close" onclick="closeForm()">X</button>
+    </div>
+    <div class="form-grid">
+      <input type="hidden" id="fId">
+      <div class="form-group full">
+        <label>Recipe Name</label>
+        <input type="text" id="fName" placeholder="e.g. David's Spicy Thai Beef">
+      </div>
+      <div class="form-group">
+        <label>Cuisine</label>
+        <select id="fCuisine">
+          <option value="">-- Select --</option>
+          <option>American</option><option>Asian</option><option>Greek</option>
+          <option>Indian</option><option>Mexican</option><option>Seafood</option>
+          <option>Thai</option><option>Vietnamese</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Protein</label>
+        <select id="fProtein">
+          <option value="">-- Select --</option>
+          <option>Beef</option><option>Chicken</option><option>Fish</option>
+          <option>Pork</option><option>Sauce</option><option>Shrimp</option>
+          <option>Vegetarian</option><option>Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Meal Type</label>
+        <select id="fMeal">
+          <option value="">-- Select --</option>
+          <option>Appetizer</option><option>Marinade</option><option>Sauce</option>
+          <option>Side</option><option>Supper</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Spice Level</label>
+        <select id="fSpice">
+          <option value="">-- Select --</option>
+          <option>Mild</option><option>Medium</option><option>Medium-Hot</option>
+          <option>Hot</option><option>Very Hot</option><option>--</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Cook Method</label>
+        <input type="text" id="fMethod" placeholder="e.g. Wok, Oven, Slow Cooker">
+      </div>
+      <div class="form-group full">
+        <label>Ingredients</label>
+        <textarea id="fIngredients" placeholder="One ingredient per line&#10;e.g.&#10;2 lbs ground beef&#10;1 onion chopped&#10;3 cloves garlic"></textarea>
+        <div class="form-hint">Enter one ingredient per line</div>
+      </div>
+      <div class="form-group full">
+        <label>Instructions</label>
+        <textarea id="fInstructions" style="min-height:160px" placeholder="Step by step instructions..."></textarea>
+      </div>
+    </div>
+    <div class="panel-footer">
+      <button class="btn btn-gold" onclick="saveRecipe()">Save Recipe</button>
+      <button class="btn" onclick="closeForm()">Cancel</button>
+      <button class="btn" id="deleteBtn" style="margin-left:auto;color:#c0392b;border-color:#c0392b;display:none" onclick="deleteRecipe()">Delete Recipe</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbwwDyfvfcn7FtNJFdPFseCpDD5GqwIKRtlL7WAAJaIjctcYzSnUHmrstKdkAnu3hnFd/exec";
+const SPICE_ORDER={"--":0,"Mild":1,"Medium":2,"Medium-Hot":3,"Hot":4,"Very Hot":5};
+
+let recipes=[], fCuisine="All", fProtein="All", fMeal="All", sCol="name", sDir=1;
+let cart=new Set(), curRecipe=null, editingId=null;
+
+// ── API calls ──────────────────────────────────────────────────
+async function apiFetch(action, data={}) {
+  const res = await fetch(API, {
+    method: "POST",
+    body: JSON.stringify({action, ...data})
+  });
+  return res.json();
+}
+
+async function loadRecipes() {
+  try {
+    const data = await apiFetch("getAll");
+    if (Array.isArray(data) && data.length > 0) {
+      recipes = data;
+    } else {
+      // First load — seed with all 38 recipes
+      await seedRecipes();
+      const data2 = await apiFetch("getAll");
+      recipes = Array.isArray(data2) ? data2 : [];
+    }
+  } catch(e) {
+    showStatus("Error loading recipes. Check connection.", true);
+    recipes = [];
+  }
+  buildFilters();
+  sortBy("name");
+  document.getElementById("recipeCount").textContent = recipes.length + " recipes";
+  checkLayout();
+}
+
+async function seedRecipes() {
+  showStatus("Setting up your recipe book for the first time...");
+  for (const r of SEED_RECIPES) {
+    await apiFetch("add", r);
+    await new Promise(res => setTimeout(res, 200));
+  }
+  showStatus("All recipes loaded!", false);
+  setTimeout(()=>document.getElementById("statusBar").style.display="none", 3000);
+}
+
+// ── Filters ───────────────────────────────────────────────────
+function buildFilters() {
+  const cuisines = ["All",...[...new Set(recipes.map(r=>r.cuisine))].filter(Boolean).sort()];
+  const proteins = ["All",...[...new Set(recipes.map(r=>r.protein))].filter(Boolean).sort()];
+  const meals    = ["All",...[...new Set(recipes.map(r=>r.meal))].filter(Boolean).sort()];
+  document.getElementById("cuisineF").innerHTML = cuisines.map(c=>`<button class="fb${fCuisine===c?" active":""}" onclick="setF('cuisine','${c}')">${c}</button>`).join("");
+  document.getElementById("proteinF").innerHTML = proteins.map(p=>`<button class="fb${fProtein===p?" active":""}" onclick="setF('protein','${p}')">${p}</button>`).join("");
+  document.getElementById("mealF").innerHTML    = meals.map(m=>`<button class="fb${fMeal===m?" active":""}" onclick="setF('meal','${m}')">${m}</button>`).join("");
+}
+function setF(type,val){
+  if(type==="cuisine")fCuisine=val;
+  else if(type==="protein")fProtein=val;
+  else fMeal=val;
+  buildFilters();render();
+}
+
+// ── Sort & Render ─────────────────────────────────────────────
+function sortBy(col){
+  if(sCol===col && col!=="name")sDir*=-1;
+  else{sCol=col; sDir=(col==="name"?1:sDir);}
+  if(col==="name")sDir=1;
+  document.querySelectorAll("thead th").forEach(th=>th.classList.remove("sorted"));
+  const arr=document.getElementById("a-"+col);
+  if(arr){arr.parentElement.classList.add("sorted");arr.textContent=sDir===1?" ↑":" ↓";}
+  ["name","cuisine","protein","meal","method","spice"].forEach(c=>{if(c!==col){const a=document.getElementById("a-"+c);if(a)a.textContent="";}});
+  render();
+}
+function spiceClass(s){return s==="Very Hot"?"veryhot":s==="Hot"?"hot":s==="Mild"?"mild":"";}
+
+function avgRating(r){
+  const vals=["david","jennifer","mia","kieren","matthew"]
+    .map(m=>parseInt(r["rating_"+m])||0).filter(v=>v>0);
+  if(!vals.length)return 0;
+  return vals.reduce((a,b)=>a+b,0)/vals.length;
+}
+
+function starDisplay(avg){
+  if(!avg)return '<span style="color:#d0c8b8;font-size:12px">--</span>';
+  const full=Math.round(avg);
+  return [1,2,3,4,5].map(n=>`<span style="color:${n<=full?"#8b6914":"#d0c8b8"};font-size:13px">*</span>`).join("")+
+    `<span style="font-size:10px;color:#9b8a6e;margin-left:3px">${avg.toFixed(1)}</span>`;
+}
+
+// Normalize text for search: lowercase, collapse spaces and line breaks
+function norm(s){return String(s||"").toLowerCase().replace(/\s+/g," ").trim();}
+
+// All searchable text for a recipe: name, tags, method, ingredients, instructions
+function searchText(r){
+  const ings=Array.isArray(r.ingredients)?r.ingredients.join(" "):(r.ingredients||"");
+  return norm([r.name,r.cuisine,r.protein,r.meal,r.method,r.spice,ings,r.instructions].join(" "));
+}
+
+function render(){
+  const q=norm(document.getElementById("search").value);
+  let rows=recipes.filter(r=>
+    (fCuisine==="All"||r.cuisine===fCuisine)&&
+    (fProtein==="All"||r.protein===fProtein)&&
+    (fMeal==="All"||r.meal===fMeal)&&
+    (!q||searchText(r).includes(q))
+  );
+  rows.sort((a,b)=>{
+    if(sCol==="avg_rating"){return(avgRating(a)-avgRating(b))*sDir;}
+    let av=a[sCol]||"",bv=b[sCol]||"";
+    if(sCol==="spice"){av=SPICE_ORDER[av]??0;bv=SPICE_ORDER[bv]??0;return(av-bv)*sDir;}
+    return String(av).localeCompare(String(bv))*sDir;
+  });
+  document.getElementById("count").textContent=rows.length+" of "+recipes.length+" recipes";
+  if(!rows.length){
+    document.getElementById("tbody").innerHTML='<tr><td colspan="7" class="loading">No recipes found.</td></tr>';
+    document.getElementById("cardList").innerHTML='<p class="loading">No recipes found.</p>';
+    return;
+  }
+  // Table view (desktop)
+  document.getElementById("tbody").innerHTML=rows.map(r=>`
+    <tr>
+      <td class="td-name" onclick="openRecipe(${r.id})">${r.name}</td>
+      <td onclick="openRecipe(${r.id})"><span class="tag">${r.cuisine||""}</span></td>
+      <td onclick="openRecipe(${r.id})"><span class="tag">${r.protein||""}</span></td>
+      <td onclick="openRecipe(${r.id})"><span class="tag">${r.meal||""}</span></td>
+      <td class="td-method" onclick="openRecipe(${r.id})" style="color:#9b8a6e;font-size:12px">${r.method||""}</td>
+      <td class="td-spice" onclick="openRecipe(${r.id})"><span class="tag ${spiceClass(r.spice)}">${r.spice||""}</span></td>
+      <td class="td-actions">
+        <div onclick="openRecipe(${r.id})" style="margin-bottom:4px">${starDisplay(avgRating(r))}</div>
+        <button onclick="event.stopPropagation();openEditForm(${r.id})">Edit</button>
+        <button class="del-btn" onclick="event.stopPropagation();confirmDelete(${r.id})">Del</button>
+      </td>
+    </tr>`).join("");
+  // Card view (mobile)
+  document.getElementById("cardList").innerHTML=rows.map(r=>`
+    <div class="recipe-card" onclick="openRecipe(${r.id})">
+      <div class="card-name">${r.name}</div>
+      <div class="card-meta">
+        <span class="tag">${r.cuisine||""}</span>
+        <span class="tag">${r.protein||""}</span>
+        <span class="tag">${r.meal||""}</span>
+        <span class="tag ${spiceClass(r.spice)}">${r.spice||""}</span>
+      </div>
+      <div style="margin-bottom:4px">${starDisplay(avgRating(r))}</div>
+      <div style="font-size:11px;color:#9b8a6e">${r.method||""}</div>
+      <div class="card-actions" onclick="event.stopPropagation()">
+        <button onclick="openEditForm(${r.id})">Edit</button>
+        <button class="del-btn" onclick="confirmDelete(${r.id})">Delete</button>
+      </div>
+    </div>`).join("");
+}
+
+// ── Recipe view ───────────────────────────────────────────────
+const FAMILY_MEMBERS = ["david","jennifer","mia","kieren","matthew"];
+
+function openRecipe(id){
+  curRecipe=recipes.find(r=>String(r.id)===String(id));if(!curRecipe)return;
+  closeCart();closeForm();
+  document.getElementById("mTitle").textContent=curRecipe.name;
+  document.getElementById("mTags").innerHTML=
+    `<span class="tag">${curRecipe.cuisine||""}</span> <span class="tag">${curRecipe.protein||""}</span> <span class="tag">${curRecipe.meal||""}</span> <span class="tag ${spiceClass(curRecipe.spice)}">${curRecipe.spice||""}</span> <span class="tag">${curRecipe.method||""}</span>`;
+  const ings = Array.isArray(curRecipe.ingredients) ? curRecipe.ingredients : [];
+  document.getElementById("mIngs").innerHTML=ings.map((ing,i)=>{
+    const key=curRecipe.id+":"+i, sel=cart.has(key);
+    return `<li class="${sel?"sel":""}" id="li-${curRecipe.id}-${i}" onclick="toggleIng('${curRecipe.id}',${i})"><div class="chk">${sel?"v":""}</div><span>${ing}</span></li>`;
+  }).join("");
+  document.getElementById("mInstr").textContent=curRecipe.instructions||"";
+  renderRatings(curRecipe);
+  const panel=document.getElementById("recipePanel");
+  panel.classList.add("open");
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function closeRecipe(){document.getElementById("recipePanel").classList.remove("open");}
+function editCurrent(){if(curRecipe){closeRecipe();openEditForm(curRecipe.id);}}
+
+function renderRatings(recipe){
+  const container=document.getElementById("mRatings");
+  container.innerHTML=FAMILY_MEMBERS.map(member=>{
+    const val=parseInt(recipe["rating_"+member])||0;
+    const stars=[1,2,3,4,5].map(n=>
+      `<span class="star${n<=val?" filled":""}" onclick="setRating('${member}',${n})" data-member="${member}" data-val="${n}">*</span>`
+    ).join("");
+    return `<div class="rating-row">
+      <span class="rating-name">${member.charAt(0).toUpperCase()+member.slice(1)}</span>
+      <div class="stars" id="stars-${member}">${stars}</div>
+      <span class="rating-val" id="rval-${member}">${val>0?val+"/5":""}</span>
+    </div>`;
+  }).join("");
+}
+
+async function setRating(member, val){
+  if(!curRecipe)return;
+  const key="rating_"+member;
+  const prev=curRecipe[key];
+  curRecipe[key]=val;
+  // Update stars immediately in UI
+  const starsEl=document.getElementById("stars-"+member);
+  if(starsEl){
+    starsEl.querySelectorAll(".star").forEach((s,i)=>{
+      s.classList.toggle("filled",i<val);
+    });
+  }
+  const rval=document.getElementById("rval-"+member);
+  if(rval)rval.textContent=val+"/5";
+  // Update in recipes array
+  const idx=recipes.findIndex(r=>String(r.id)===String(curRecipe.id));
+  if(idx>=0)recipes[idx][key]=val;
+  // Save to sheet
+  try{
+    await apiFetch("rate",{id:curRecipe.id,member,rating:val});
+  }catch(e){
+    // revert on error
+    curRecipe[key]=prev;
+    renderRatings(curRecipe);
+    showStatus("Error saving rating.",true);
+  }
+}
+
+// ── Ingredients / Cart ────────────────────────────────────────
+function toggleIng(rid,idx){
+  const key=rid+":"+idx;
+  cart.has(key)?cart.delete(key):cart.add(key);
+  const li=document.getElementById("li-"+rid+"-"+idx);
+  const sel=cart.has(key);
+  if(li){li.classList.toggle("sel",sel);li.querySelector(".chk").textContent=sel?"v":"";}
+  updateCartBtn();
+}
+function addAll(){
+  if(!curRecipe)return;
+  const ings=Array.isArray(curRecipe.ingredients)?curRecipe.ingredients:[];
+  ings.forEach((_,i)=>{
+    const key=curRecipe.id+":"+i; cart.add(key);
+    const li=document.getElementById("li-"+curRecipe.id+"-"+i);
+    if(li){li.classList.add("sel");li.querySelector(".chk").textContent="v";}
+  });
+  updateCartBtn();
+}
+function updateCartBtn(){
+  const n=cart.size;
+  document.getElementById("cartBtn").textContent="Shopping list"+(n?" ("+n+")":"");
+  document.getElementById("cartBtn").classList.toggle("has-items",n>0);
+}
+function toggleCart(){
+  const panel=document.getElementById("cartPanel");
+  if(panel.classList.contains("open")){closeCart();}
+  else{closeRecipe();closeForm();renderCartBody();panel.classList.add("open");panel.scrollIntoView({behavior:"smooth",block:"nearest"});}
+}
+function closeCart(){document.getElementById("cartPanel").classList.remove("open");}
+function renderCartBody(){
+  const items=[...cart].map(key=>{
+    const[rid,idx]=key.split(":");
+    const r=recipes.find(x=>String(x.id)===String(rid));
+    return r?{recipe:r.name,ing:(Array.isArray(r.ingredients)?r.ingredients:[])[parseInt(idx)]}:null;
+  }).filter(Boolean).filter(x=>x.ing);
+  const body=document.getElementById("cartBody");
+  if(!items.length){body.innerHTML='<p class="empty">No ingredients added yet.</p>';return;}
+  const byRecipe={};
+  items.forEach(({recipe,ing})=>{if(!byRecipe[recipe])byRecipe[recipe]=[];byRecipe[recipe].push(ing);});
+  body.innerHTML=Object.entries(byRecipe).map(([rec,ings])=>`
+    <div class="cart-section">
+      <div class="cart-recipe-name">${rec}</div>
+      <ul class="cart-items">${ings.map(i=>"<li>"+i+"</li>").join("")}</ul>
+    </div>`).join("");
+}
+function clearCart(){cart.clear();updateCartBtn();renderCartBody();}
+function copyCart(){
+  if(!cart.size){alert("Shopping list is empty.");return;}
+  const lines=[...cart].map(key=>{
+    const[rid,idx]=key.split(":");
+    const r=recipes.find(x=>String(x.id)===String(rid));
+    return r?(Array.isArray(r.ingredients)?r.ingredients:[])[parseInt(idx)]:null;
+  }).filter(Boolean);
+  navigator.clipboard.writeText(lines.join("\n")).then(()=>alert("Copied!")).catch(()=>{
+    const ta=document.createElement("textarea");ta.value=lines.join("\n");document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);alert("Copied!");
+  });
+}
+function printCart(){
+  if(!cart.size){alert("Shopping list is empty.");return;}
+  const items=[...cart].map(key=>{
+    const[rid,idx]=key.split(":");
+    const r=recipes.find(x=>String(x.id)===String(rid));
+    return r?{recipe:r.name,ing:(Array.isArray(r.ingredients)?r.ingredients:[])[parseInt(idx)]}:null;
+  }).filter(Boolean).filter(x=>x.ing);
+  const byRecipe={};
+  items.forEach(({recipe,ing})=>{if(!byRecipe[recipe])byRecipe[recipe]=[];byRecipe[recipe].push(ing);});
+  const html="<html><head><title>Shopping List</title><style>body{font-family:Georgia,serif;padding:2rem;max-width:600px}h1{font-size:1.4rem;margin-bottom:1.5rem;border-bottom:2px solid #2c2416;padding-bottom:.5rem}h3{font-size:.9rem;margin:1rem 0 .4rem;color:#6b5a3e;text-transform:uppercase;letter-spacing:.05em}ul{list-style:none;padding:0}li{padding:3px 0;font-size:.9rem}li::before{content:'[ ]  '}</style></head><body><h1>David Shopping List</h1>"+
+    Object.entries(byRecipe).map(([rec,ings])=>`<h3>${rec}</h3><ul>${ings.map(i=>"<li>"+i+"</li>").join("")}</ul>`).join("")+
+    "</body></html>";
+  const w=window.open("","_blank");w.document.write(html);w.document.close();w.print();
+}
+
+// ── Add / Edit form ───────────────────────────────────────────
+function openForm(){
+  editingId=null;
+  document.getElementById("formTitle").textContent="Add New Recipe";
+  document.getElementById("deleteBtn").style.display="none";
+  ["fId","fName","fMethod","fIngredients","fInstructions"].forEach(id=>document.getElementById(id).value="");
+  ["fCuisine","fProtein","fMeal","fSpice"].forEach(id=>document.getElementById(id).value="");
+  closeRecipe();closeCart();
+  const panel=document.getElementById("formPanel");
+  panel.classList.add("open");
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function openEditForm(id){
+  const r=recipes.find(x=>String(x.id)===String(id));if(!r)return;
+  editingId=r.id;
+  document.getElementById("formTitle").textContent="Edit Recipe";
+  document.getElementById("deleteBtn").style.display="inline-block";
+  document.getElementById("fId").value=r.id;
+  document.getElementById("fName").value=r.name||"";
+  document.getElementById("fCuisine").value=r.cuisine||"";
+  document.getElementById("fProtein").value=r.protein||"";
+  document.getElementById("fMeal").value=r.meal||"";
+  document.getElementById("fSpice").value=r.spice||"";
+  document.getElementById("fMethod").value=r.method||"";
+  const ings=Array.isArray(r.ingredients)?r.ingredients:[];
+  document.getElementById("fIngredients").value=ings.join("\n");
+  document.getElementById("fInstructions").value=r.instructions||"";
+  closeRecipe();closeCart();
+  const panel=document.getElementById("formPanel");
+  panel.classList.add("open");
+  panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function closeForm(){document.getElementById("formPanel").classList.remove("open");}
+
+async function saveRecipe(){
+  const name=document.getElementById("fName").value.trim();
+  if(!name){alert("Recipe name is required.");return;}
+  const data={
+    name,
+    cuisine:document.getElementById("fCuisine").value,
+    protein:document.getElementById("fProtein").value,
+    meal:document.getElementById("fMeal").value,
+    spice:document.getElementById("fSpice").value,
+    method:document.getElementById("fMethod").value.trim(),
+    ingredients:document.getElementById("fIngredients").value.split("\n").map(s=>s.trim()).filter(Boolean),
+    instructions:document.getElementById("fInstructions").value.trim()
+  };
+  showStatus("Saving...");
+  try{
+    if(editingId){
+      data.id=editingId;
+      await apiFetch("update",data);
+      const idx=recipes.findIndex(r=>String(r.id)===String(editingId));
+      if(idx>=0)recipes[idx]={...recipes[idx],...data};
+      showStatus("Recipe updated!");
+    } else {
+      const res=await apiFetch("add",data);
+      data.id=res.id;
+      recipes.push(data);
+      showStatus("Recipe added!");
+    }
+    document.getElementById("recipeCount").textContent=recipes.length+" recipes";
+    buildFilters();
+    render();
+    closeForm();
+    setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);
+  }catch(e){showStatus("Error saving recipe.",true);}
+}
+
+async function confirmDelete(id){
+  const r=recipes.find(x=>String(x.id)===String(id));
+  if(!r)return;
+  if(!confirm("Delete \""+r.name+"\"? This cannot be undone."))return;
+  showStatus("Deleting...");
+  try{
+    await apiFetch("delete",{id});
+    recipes=recipes.filter(x=>String(x.id)!==String(id));
+    document.getElementById("recipeCount").textContent=recipes.length+" recipes";
+    buildFilters();render();closeForm();
+    showStatus("Recipe deleted.");
+    setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);
+  }catch(e){showStatus("Error deleting recipe.",true);}
+}
+function deleteRecipe(){if(editingId)confirmDelete(editingId);}
+
+function showStatus(msg,isError=false){
+  const bar=document.getElementById("statusBar");
+  bar.textContent=msg;
+  bar.className="status-bar"+(isError?" error":"");
+  bar.style.display="block";
+}
+
+// ── Seed data ─────────────────────────────────────────────────
+const SEED_RECIPES=[
+  {name:"David's Spicy Thai Beef with Noodles",cuisine:"Thai",protein:"Beef",spice:"Very Hot",method:"Wok",meal:"Supper",ingredients:["2-3 lb beef roast","1/4 stick butter","1/2 large onion (diced small)","1 garlic clove (diced)","2 tsp hot peppers (habanero/chiles)","2 tbsp balsamic vinegar","2 tbsp maple syrup","1/4 cup Worcestershire sauce","1/4 cup soy sauce","1/4 cup brown sugar","1/4 cup olive oil","1/4 cup sriracha","2 tbsp fish sauce","Remaining onion (sliced large)","2 tbsp oil + 1 tbsp cornstarch","Noodles or rice","Broccoli or veggies (optional)"],instructions:"1. Cook beef roast at 300F for 1.5 hrs until medium rare. Cool then slice into stir fry strips.\n2. Mix beef with 2 tbsp oil + 1 tbsp cornstarch for texture.\n3. Saute butter, diced onion, garlic, peppers in wok until translucent.\n4. Add balsamic + maple syrup. Cook until slightly caramelized.\n5. Add Worcestershire, soy, brown sugar, olive oil, sriracha, fish sauce, large-sliced onion.\n6. Marinate beef 30+ min or add beef and cook immediately.\n7. Add broccoli/veggies if desired. Serve over noodles."},
+  {name:"Velveting Beef (Technique)",cuisine:"Asian",protein:"Beef",spice:"--",method:"Prep Technique",meal:"Side",ingredients:["1 lb beef (thinly sliced against grain)","1-2 tsp baking soda","2-3 tbsp water","1 tbsp cornstarch"],instructions:"1. Slice beef thinly against the grain.\n2. Add baking soda + water, massage well.\n3. Let sit at least 15 min (1 hour is better).\n4. Rinse thoroughly and pat dry.\n5. Add cornstarch, mix well. Cook as normal."},
+  {name:"Honey Garlic Chicken (or Shrimp)",cuisine:"Asian",protein:"Chicken",spice:"Medium",method:"Stovetop",meal:"Supper",ingredients:["Chicken breasts","1 tbsp salt","1 tbsp pepper","2 tbsp garlic powder","1 whole head of garlic (chopped)","1 jalapeno or habanero","3 tbsp soy sauce","3 tbsp rice wine vinegar","1/4 cup honey","1/4 cup maple syrup","1/4 cup chili garlic sauce","Olive oil","Rice","Broccoli","Sesame seeds"],instructions:"1. Season chicken with salt, pepper, garlic powder. Cook in olive oil until crispy.\n2. Add whole head of chopped garlic and jalapeno/habanero.\nFor shrimp: caramelize butter, onions, garlic first, then add shrimp, then sauce.\nSauce: mix soy, rice wine vinegar, honey, maple syrup, chili garlic sauce.\n3. Add sauce once garlic is fragrant. Reduce to glaze.\n4. Serve with rice and broccoli. Top with sesame seeds."},
+  {name:"Cajun Creamy Shrimp Pasta",cuisine:"American",protein:"Shrimp",spice:"Medium-Hot",method:"Stovetop",meal:"Supper",ingredients:["1 lb shrimp (peeled, deveined)","1 tsp oregano","1/4 tsp thyme","1 tbsp Cajun seasoning","1 tsp smoked paprika","1 tsp garlic powder","3/4 tsp salt","1 tbsp garlic","1 tbsp dry shallots or onion","1 cup Parmesan","1 cup mozzarella","3/4 cup tomato sauce","1 pint heavy cream","2 tbsp olive oil","3 tbsp butter","Pasta","Andouille or chicken (optional)"],instructions:"1. Mix dry spices. Coat shrimp in spice mix.\n2. Boil pasta, drain, set aside.\n3. Cook shrimp 2 min per side in olive oil. Set aside.\n4. Saute butter, garlic, shallots until translucent.\n5. Add tomato sauce and heavy cream. Stir.\n6. Add cheeses. Simmer 5 min to thicken.\n7. Stir in pasta. Place shrimp on top - do NOT mix in. Serve."},
+  {name:"Carne Asada Tacos",cuisine:"Mexican",protein:"Beef",spice:"Medium-Hot",method:"Blackstone/Grill",meal:"Supper",ingredients:["2 lbs steak or roast","1 orange (juiced)","1/4 cup pineapple","2 limes (juiced)","1/2 cup light beer","2 tbsp soy sauce","2 tbsp olive oil","1 large onion","2 tbsp garlic","1 cup cilantro","1 jalapeno or habanero","1/4 cup Worcestershire sauce","1 tbsp apple cider vinegar","2 tbsp fajita seasoning","2 tbsp maple syrup or honey","1 tsp chili powder","1 tsp cumin","1 tsp chipotle powder","Tortillas"],instructions:"1. Marinate meat in all ingredients at least 1 hour, preferably overnight.\n2. For tough cuts: brown each side 2-3 min, pressure cook 20-30 min.\n3. Rest, then slice across the grain.\n4. Optionally finish on the Blackstone.\n5. Serve in tortillas with avocado crema, pico, salsa."},
+  {name:"Avocado Crema",cuisine:"Mexican",protein:"Sauce",spice:"Medium",method:"Food Processor",meal:"Sauce",ingredients:["2 avocados","1 jalapeno","1 bunch cilantro","1/2 cup sour cream","3 garlic cloves","1/2 tsp garlic powder","1/2 tsp salt","1 lime (juiced)"],instructions:"1. Add all ingredients to food processor.\n2. Blend until smooth.\n3. Put in squeeze bottle to drizzle on tacos, burritos, carne asada."},
+  {name:"David's Salsa",cuisine:"Mexican",protein:"Sauce",spice:"Hot",method:"Blackstone + Blender",meal:"Sauce",ingredients:["1 onion","2 tomatoes","1 habanero","2 serrano peppers","1 tbsp garlic","1 tsp fajita seasoning","2 limes (juiced)","1/2 cup cilantro","2 tsp vinegar","2 tsp sea salt","1 tsp black pepper","2 tbsp olive oil","1/4 cup water","1/2 onion diced (finish)","1 Roma tomato diced (finish)","1/2 yellow pepper diced (finish)","1/4 cup cilantro chopped (finish)"],instructions:"Start early - needs hours to cool.\n1. Grill onion, tomatoes, habanero, serranos until blackened. No oil.\n2. Best: blacken on Blackstone then smoke on pellet grill 1 hour.\n3. Blend with garlic, fajita seasoning, lime, cilantro, vinegar, salt, pepper, olive oil, water.\n4. CRITICAL finish: stir in diced onion, Roma tomato (no seeds), yellow pepper, cilantro.\nSweet spot: 1 habanero + 2 serranos."},
+  {name:"Pico de Gallo",cuisine:"Mexican",protein:"Sauce",spice:"Medium",method:"No Cook",meal:"Sauce",ingredients:["5 Roma tomatoes","1/2 cup onion","1/2 cup cilantro","1 small hot pepper","1-2 tsp lemon juice"],instructions:"1. Dice all ingredients. Mix together. Season with lemon juice. Best served fresh."},
+  {name:"Old Fashioned Beef Stew",cuisine:"American",protein:"Beef",spice:"Mild",method:"Dutch Oven",meal:"Supper",ingredients:["2 lbs beef stew meat","2 tbsp shortening","1 tsp Worcestershire sauce","1 clove garlic","1 medium onion","1-2 bay leaves","1 tsp salt","1 tsp sugar","1/2 tsp paprika","1/2 tsp pepper","1/4 tsp cloves","Dash allspice","6 carrots (quartered)","4 potatoes (quartered)","1 lb small whole onions"],instructions:"Mom and Dad's recipe.\n1. Brown beef in shortening, turning often.\n2. Add 2 cups hot water + all ingredients except carrots, potatoes, whole onions.\n3. Cover, simmer 1.5 hrs. Remove bay leaves and garlic.\n4. Add vegetables. Cover and cook 30-45 min until tender."},
+  {name:"Meat Loaf",cuisine:"American",protein:"Beef",spice:"Mild",method:"Oven",meal:"Supper",ingredients:["2 lbs ground beef","1 cup oats","2 eggs","3/4 cup milk","3/4 cup bread crumbs","1/2 medium onion","Butter","1 tsp salt","1/2 tsp pepper","1 tsp Italian seasoning","1 tbsp parsley","1 tsp garlic powder","1 tbsp Worcestershire","1/2 cup ketchup","1/4 cup mustard","1/2 cup chili sauce (glaze)","1/2 cup ketchup (glaze)","2 tbsp brown sugar (glaze)"],instructions:"1. Preheat oven to 350F.\n2. Cook onions in butter until tender.\n3. Combine eggs, milk, breadcrumbs. Let sit 5 min.\n4. Mix all ingredients. Form into loaf in sprayed pan.\n5. Bake 40 min. Mix chili sauce, ketchup, brown sugar. Spread on top.\n6. Cook another 20 min."},
+  {name:"Pork Carnitas Tacos",cuisine:"Mexican",protein:"Pork",spice:"Mild",method:"Slow Cooker",meal:"Supper",ingredients:["3-4 lbs pork roast","3 tsp salt","1 tsp pepper","1 tbsp dried oregano","1 tbsp cumin","1 large onion","8 cloves garlic","2 limes (juiced)","2 oranges (juiced)","3/4 cup Coke","2 bay leaves","1 tbsp beef tallow","Tortillas"],instructions:"1. Add all ingredients to slow cooker. Cook low 8-10 hrs or high 5-6 hrs.\n2. Shred pork. Sear in cast iron with tallow in small batches until crisping.\n3. Pour 1/2 cup cooking liquid over pork. Cook until crispy. Serve in tortillas."},
+  {name:"Blackened Ahi Tuna Steaks",cuisine:"Seafood",protein:"Fish",spice:"Hot",method:"Stovetop",meal:"Supper",ingredients:["4 ahi tuna steaks","1 tsp garlic powder","1 tsp cayenne pepper","1/2 tsp dried thyme","1/2 tsp paprika","2 tsp black pepper","2 tsp salt","1 tbsp olive oil","1 tbsp soy sauce (sauce)","1 tbsp honey (sauce)","2 tsp wasabi paste (sauce)","1/2 tsp sesame oil (sauce)","1/2 tsp lemon juice (sauce)"],instructions:"1. Pat tuna dry. Press dry rub on both sides.\n2. Heat olive oil on medium-high. Drizzle oil on each side before searing.\n3. Sear until each side is 1/4 cooked through. Rest 1-2 min.\n4. Sauce: mix olive oil, soy, honey, wasabi (2 tsp max!), sesame oil, lemon. Drizzle over.\nRice sauce: 1 tbsp sriracha + 1 tbsp soy + 1 tbsp maple syrup."},
+  {name:"Grilled Salmon",cuisine:"Seafood",protein:"Fish",spice:"Mild",method:"Grill",meal:"Supper",ingredients:["Salmon fillets","2 tbsp Dijon mustard","3 tbsp soy sauce","4 tbsp olive oil","1/2 tsp minced garlic"],instructions:"1. Whisk mustard, soy, olive oil, garlic. Drizzle half on salmon. Sit 10 min.\n2. Grill skin side down 4-5 min. Turn carefully. Grill another 4-5 min.\n3. Pull skin off. Spoon reserved marinade on top. Rest 10 min.\nAlternate glazes: butter/onion/garlic/balsamic/honey reduction, or soy/honey/rice vinegar/citrus/sweet chili."},
+  {name:"Bang Bang Air Fryer Salmon",cuisine:"Seafood",protein:"Fish",spice:"Hot",method:"Air Fryer",meal:"Supper",ingredients:["Salmon fillets (with skin)","1/3 cup mayonnaise","3 tbsp sweet chili sauce","2 tbsp sriracha"],instructions:"1. Mix mayo, sweet chili sauce, sriracha.\n2. Place salmon skin side down in air fryer.\n3. Spread sauce evenly on top. Cook at 400F for 10 min."},
+  {name:"Thai Basil Beef (Pad Gra Prow)",cuisine:"Thai",protein:"Beef",spice:"Hot",method:"Wok",meal:"Supper",ingredients:["12 oz beef (thinly sliced)","2 tbsp oil + 1 tbsp cornstarch","5 cloves garlic (chopped)","1 red bell pepper (sliced)","1 small onion (sliced)","3 tbsp soy sauce","1 tbsp oyster sauce","2 tbsp fish sauce","1 tbsp Worcestershire sauce","1 tsp sugar","1 cup Thai basil leaves","Cilantro","Jasmine rice"],instructions:"Velvet beef first.\n1. Sear beef on high heat until browned. Remove and set aside.\n2. Add garlic and red pepper. Stir-fry 20 sec.\n3. Add onions, cook until caramelized.\n4. Add beef back with soy, oyster sauce, fish sauce, sugar. Stir-fry.\n5. Fold in Thai basil until just wilted. Serve with jasmine rice."},
+  {name:"Spicy Thai Basil Chicken",cuisine:"Thai",protein:"Chicken",spice:"Hot",method:"Wok",meal:"Supper",ingredients:["Same as Thai Basil Beef - substitute chicken"],instructions:"FAMILY FAVORITE. Same method as Thai Basil Beef. Substitute chicken for beef."},
+  {name:"Korean Beef",cuisine:"Asian",protein:"Beef",spice:"Medium-Hot",method:"Wok",meal:"Supper",ingredients:["1 lb ground beef","1 small onion (chopped)","4 cloves garlic","1/2 cup brown sugar","1 tbsp balsamic vinegar","1/4 cup soy sauce","3 tbsp lime juice","1.5 tbsp fish sauce","1/2 cup basil leaves","Habanero or red pepper flakes","4 tbsp sriracha","2 tbsp honey","2 tbsp rice wine vinegar","Grated ginger","Sesame seeds","Green onion","Rice or noodles"],instructions:"1. Add butter/oil to wok. Add onion, garlic, habanero.\n2. Brown ground beef. Add basil, cook 2-3 min.\n3. Mix lime juice, brown sugar, soy, balsamic, fish sauce. Add to wok.\n4. Cook stirring 3-5 min. Serve over rice or noodles. Garnish with green onions and sriracha."},
+  {name:"General Tso Chicken",cuisine:"Asian",protein:"Chicken",spice:"Hot",method:"Oven/Wok",meal:"Supper",ingredients:["Chicken (diced)","1 tbsp salt","1 tbsp pepper","2 tbsp garlic powder","2 tbsp cornstarch","3 cloves garlic","Green onions","1/2 cup chicken broth","3 tbsp hoisin sauce","1 tsp red pepper flakes","2 tbsp brown sugar","1 tsp cornstarch (sauce)","Sesame seeds","Rice"],instructions:"1. Mix chicken with salt, pepper, garlic powder, cornstarch. Bake at 410F 30 min.\n2. Sauce: garlic + broth + hoisin + pepper flakes + brown sugar + 1 tsp cornstarch.\n3. Add sauce to pan on medium-low. Add chicken and stir to coat. Top with sesame seeds and green onions."},
+  {name:"Chipotle Barbacoa",cuisine:"Mexican",protein:"Beef",spice:"Hot",method:"Pressure Cooker",meal:"Supper",ingredients:["2-3 lb beef roast","1 habanero","2 chipotle peppers + 1.5 tbsp adobo sauce","4 tsp garlic","2 bay leaves","1/2 tsp ground cloves","1 tbsp cumin","1 tbsp dried oregano","1/4 cup lime juice","1 onion","1-2 tbsp apple cider vinegar","1/2 cup water","1-2 cups beef broth"],instructions:"1. Cut beef into 2 inch chunks, season, sear on high. Add to pressure cooker.\n2. Saute onions and garlic. Blend with all remaining ingredients.\n3. Add sauce + broth to pressure cooker. Pressure cook medium-high 1.5 hours.\nNote: Do NOT use whole can chipotle - 2 peppers + 1.5 tbsp sauce only."},
+  {name:"Chicken Flautas",cuisine:"Mexican",protein:"Chicken",spice:"Mild",method:"Oven",meal:"Supper",ingredients:["3 cups shredded chicken","6 oz cream cheese (softened)","1/3 cup salsa","1 cup shredded Mexican cheese","1/2 tsp cumin","1/2 tsp garlic powder","1/4 tsp chili powder","Flour tortillas","Sour cream, guacamole, salsa (toppings)"],instructions:"1. Mix chicken, cream cheese, salsa, cheese, spices. Season with salt and pepper.\n2. Spread on tortillas, roll up seam side down on baking sheet. Spray with cooking spray.\n3. Bake at 400F 20 min. Serve with toppings."},
+  {name:"Air Fried Fish",cuisine:"Seafood",protein:"Fish",spice:"Medium",method:"Air Fryer",meal:"Supper",ingredients:["Fish fillets","Olive oil","Crackers or Dots pretzels","1-2 tbsp Southwest seasoning","Shredded cheese"],instructions:"1. Pat fish dry. Rub with olive oil.\n2. Crush crackers or Dots pretzels in bag. Add Southwest seasoning.\n3. Coat fish in bag. Cook at 400F 13 min, flip halfway. Top with cheese last 1 min."},
+  {name:"Halibut Alfredo Fettuccine",cuisine:"Seafood",protein:"Fish",spice:"Mild",method:"Stovetop",meal:"Supper",ingredients:["2 lbs halibut (cubed)","1 lb fettuccine","1 onion (grated)","3 cloves garlic","1/2 stick butter","1 cup fish or chicken stock","2 cups heavy cream","1 egg yolk","1 cup Parmesan + extra","Fresh parsley","Black pepper","2 tbsp olive oil"],instructions:"1. Saute grated onion and garlic in olive oil. Add butter. Add stock, simmer until reduced by half.\n2. Boil salted pasta water. Add heavy cream to sauce, cook 5 min.\n3. Whisk in egg yolk immediately. Add Parmesan.\n4. Cook fettuccine al dente. Add cubed halibut to sauce, cook 3-4 min.\n5. Combine pasta and sauce. Top with extra Parmesan, parsley, pepper."},
+  {name:"Filet Mignon Marinade",cuisine:"American",protein:"Beef",spice:"Mild",method:"Grill/Stovetop",meal:"Marinade",ingredients:["Filet mignon steaks","1/3 cup soy sauce","1/3 cup Worcestershire sauce","1/3 cup olive oil","1/4 cup balsamic vinegar","2 tbsp garlic","1 onion (chopped)"],instructions:"Family loved it.\n1. Mix all ingredients. Marinate steaks overnight.\n2. Cook as normal.\n3. In separate pan cook onions + garlic in remaining marinade into caramelized onions. Top steaks."},
+  {name:"Filet Mignon with Caramelized Onions",cuisine:"American",protein:"Beef",spice:"Mild",method:"Cast Iron",meal:"Supper",ingredients:["Filet mignon","Butter + olive oil","3-4 large onions (sliced lengthwise)","2 cloves garlic","1 habanero","1 stick butter (onions)","3 tbsp olive oil (onions)","1 tbsp sugar","1 tsp balsamic vinegar"],instructions:"1. Cook filet in covered cast iron with butter + olive oil until almost done.\n2. Saute sliced onions, garlic, habanero in 1 stick butter + 3 tbsp olive oil.\n3. Add sugar + balsamic. Saute 30 min to reduce.\n4. Pour half of onions onto steak. Cook uncovered last 10 min."},
+  {name:"Yellow Curry with Beef and Potatoes",cuisine:"Thai",protein:"Beef",spice:"Medium-Hot",method:"Pressure Cooker",meal:"Supper",ingredients:["1 lb beef stew","1 jar Thai yellow curry paste","2 garlic cloves","5 dried hot peppers","2 tbsp cilantro","1 can coconut milk","3 shallots or onions","5 Yukon Gold potatoes (chunked)","1 cup coconut flakes","2 tbsp sugar","3 tbsp sriracha","1 tbsp fish sauce"],instructions:"Preferred: Put all ingredients in pressure cooker. Cook 45 min high pressure.\nOld method: Simmer beef + coconut milk 1 hr. Fry garlic, peppers, onions. Add curry paste + coconut milk, simmer 5 min. Add beef, potatoes + 3 cups water. Cook ~40 min. Add sugar, fish sauce, cilantro. Serve over jasmine rice."},
+  {name:"Chipotle Cilantro Lime Rice",cuisine:"Mexican",protein:"Vegetarian",spice:"Mild",method:"Stovetop",meal:"Side",ingredients:["2 cups white rice","4 cups water","2 limes (juiced)","1/4 cup fresh cilantro","Salt + dash cumin","1/2 tsp garlic powder","Butter","1 diced onion","1 tbsp garlic"],instructions:"Best: Add butter + onion + rice to pan, stir until translucent. Add garlic 1-2 min. Add water, cover low 10 min. Off heat 10 min. Fluff, add lime + cilantro.\nQuick: cook rice with 2 limes + cumin + salt. Add cilantro after."},
+  {name:"Fried Rice with Shrimp",cuisine:"Asian",protein:"Shrimp",spice:"Mild",method:"Wok",meal:"Supper",ingredients:["1 lb large shrimp","3 cups cooked rice","2 tbsp butter","2 tbsp sesame oil","1 small white onion","1 cup frozen peas and carrots","2-3 tbsp soy sauce","3 eggs (beaten)","Green onions"],instructions:"1. Cook shrimp in butter + sesame oil. Remove.\n2. Fry onion, peas, carrots until tender.\n3. Scramble eggs on side of wok. Mix with veg.\n4. Add rice and shrimp. Pour soy + sesame oil on top. Stir fry until heated."},
+  {name:"Thai Shrimp Cakes with Chili Aioli",cuisine:"Thai",protein:"Shrimp",spice:"Medium-Hot",method:"Stovetop",meal:"Appetizer",ingredients:["1 lb shrimp (peeled, deveined)","1 red bell pepper (chopped)","2 tbsp Thai sweet chili sauce","1/2 cup shallots or onions","3 tbsp cilantro","1 egg","3 tbsp mayonnaise","1 tbsp lime juice","1 tbsp fish sauce","1 tsp sriracha","1.5 cups panko","3 tbsp olive oil","1/2 cup mayo (aioli)","2 tbsp Thai sweet chili (aioli)","1 tbsp lime juice (aioli)","1 tsp sriracha (aioli)"],instructions:"1. Mix shrimp, bell pepper, shallots, cilantro, egg, mayo, chili sauce, fish sauce, sriracha, 3/4 cup panko. Chill 10 min.\n2. Form 8 patties. Dredge in remaining panko.\n3. Cook in oil 3 min per side over medium-high.\nAioli: whisk all aioli ingredients together."},
+  {name:"Sausage Balls",cuisine:"American",protein:"Pork",spice:"Mild",method:"Oven",meal:"Appetizer",ingredients:["1 lb breakfast sausage","2.5 cups pancake mix","2 cups shredded cheddar","3/4 cup milk","Maple syrup (dipping)"],instructions:"1. Mix all ingredients. Form into small balls.\n2. Make night before and refrigerate, or freeze.\n3. Bake on greased tray at 350F for 25 min. Dip in maple syrup."},
+  {name:"Maple Roasted Brussels Sprouts with Bacon",cuisine:"American",protein:"Pork",spice:"Mild",method:"Oven",meal:"Side",ingredients:["Brussels sprouts","Olive oil","4 tbsp maple syrup","Bacon","Balsamic vinegar (optional)"],instructions:"1. Toss Brussels sprouts with olive oil and maple syrup. Add bacon.\n2. Roast until caramelized and crispy.\n3. Optional: drizzle balsamic at end."},
+  {name:"Sweet & Spicy Vietnamese Chicken",cuisine:"Vietnamese",protein:"Chicken",spice:"Hot",method:"Wok",meal:"Supper",ingredients:["1/2 chicken (cooked)","1/4 cup oil","1 large onion","3 garlic cloves","2 habaneros","1/2 cup Caramelized Sugar (Nuoc Mau)","2 cups rice"],instructions:"Make Caramelized Sugar (Nuoc Mau) first.\n1. Saute butter, onions, garlic, habaneros.\n2. Add cooked chicken + caramelized sugar.\n3. Serve with rice mixed in or on side."},
+  {name:"Caramelized Sugar (Nuoc Mau)",cuisine:"Vietnamese",protein:"Sauce",spice:"--",method:"Stovetop",meal:"Sauce",ingredients:["1 cup granulated sugar","1/4 cup water","1/2 cup water (second addition)","1 tsp fish sauce","1 tsp lemon juice"],instructions:"Do NOT refrigerate - store in jar at room temp.\n1. Put sugar + 1/4 cup water in dry pan on high heat. Stir constantly when browning.\n2. When very dark brown, remove from heat. Carefully add 1/2 cup water (will bubble hard). Add fish sauce.\n3. Return to high heat stirring 5 min. Add lemon juice. Cool and jar.\nSmall batch: 1 tbsp sugar + 1/4 cup water + lemon."},
+  {name:"Salsa Crimera de Habaneros",cuisine:"Mexican",protein:"Sauce",spice:"Very Hot",method:"Stovetop + Blender",meal:"Sauce",ingredients:["1 orange (juiced)","2 limes (juiced)","1 onion (sliced long)","2-3 habaneros","3 garlic cloves","1 tsp salt","1 tsp fajita seasoning","1 cup oil"],instructions:"1. Blacken habaneros on cast iron.\n2. Heat oil in pot. Add onion, garlic, salt, habaneros. Cook until soft and dark.\n3. Blend with lime, orange juice, fajita seasoning, salt. Use as drizzle."},
+  {name:"Loaded Slow Cooker Potatoes",cuisine:"American",protein:"Vegetarian",spice:"Mild",method:"Slow Cooker",meal:"Side",ingredients:["2 lbs potatoes","3 cups shredded cheese","2 cloves garlic (sliced)","8 slices bacon (cooked)","1/4 cup green onions","1 tbsp paprika","Salt and pepper","Sour cream","Tin foil + cooking spray"],instructions:"1. Line slow cooker with foil, spray. Layer half potatoes, 1.25 cups cheese, half garlic, 1/3 bacon, half onions, half paprika. Season. Repeat.\n2. Cook high 5 hours. Top with remaining cheese and bacon last 30 min.\n3. Garnish with green onions and sour cream."},
+  {name:"Pad Krapow Moo (Thai Basil Pork)",cuisine:"Asian",protein:"Pork",spice:"Very Hot",method:"Wok",meal:"Supper",ingredients:["300g pork (minced)","6 garlic cloves","6 bird's eye chillies","1 large red chilli","1 onion","Pinch sea salt","1 tbsp sweet soy sauce","1 tbsp light soy sauce","1 tbsp fish sauce","1 tsp sugar","2 tbsp vegetable oil","100g green beans (1cm pieces)","Large handful holy basil","2 eggs","Vegetable oil (frying eggs)","Jasmine rice"],instructions:"1. Pound garlic, chillies, salt into rough paste.\n2. Mix soy sauces, fish sauce, water, sugar.\n3. Heat oil in wok until very hot. Add paste, stir-fry seconds. Add pork, cook through. Add green beans.\n4. Add sauce, let bubble. Wilt in basil.\n5. Serve over rice. Crispy egg: fry in 2-4cm hot oil ~1 min until white crispy, yolk running."},
+  {name:"Beef Kabob / Gyro",cuisine:"Greek",protein:"Beef",spice:"Medium",method:"Grill/Blackstone",meal:"Supper",ingredients:["2 lbs ground beef","1/2 white onion","1 red bell pepper","4 cloves garlic","1/4 cup parsley (chopped)","2 tbsp tomato paste","2 tsp cumin","2 tsp paprika","2 tsp aleppo pepper","1 tsp black pepper","1.5 tsp kosher salt","Naan or lavash bread"],instructions:"1. Blend onion, red bell pepper, and garlic in food processor.\n2. Add ground beef to large bowl.\n3. Add blended vegetables and all remaining ingredients.\n4. Mix thoroughly until well combined.\n5. Form into kabob shapes on skewers or gyro logs.\n6. Grill or cook on Blackstone until cooked through.\n7. Serve in naan or lavash with Kabob Salad and Tzatziki Sauce."},
+  {name:"Kabob / Gyro Salad",cuisine:"Greek",protein:"Vegetarian",spice:"Mild",method:"No Cook",meal:"Side",ingredients:["2 cucumbers (chopped)","1/2 red onion (sliced)","2 Roma tomatoes (chopped)","1/4 cup parsley (chopped)","2 tbsp sumac","1/2 lemon juiced (or 1 tbsp)","1/2 tsp dill","2 tbsp red wine vinegar","2 tbsp olive oil","1 tsp kosher salt"],instructions:"1. Chop cucumbers, slice red onion, chop tomatoes and parsley.\n2. Toss everything together in a bowl.\n3. Let sit in fridge at least 10 minutes before serving.\n4. Serve alongside Beef Kabob / Gyro."},
+  {name:"Tzatziki Sauce",cuisine:"Greek",protein:"Sauce",spice:"Mild",method:"No Cook",meal:"Sauce",ingredients:["1 cup Greek yogurt","1 cucumber (grated, liquid pressed out)","2 tbsp mayonnaise","1/2 lemon juiced (or 1 tbsp)","1/2 tsp kosher salt","1 tbsp olive oil","1 tbsp dill"],instructions:"1. Grate cucumber and press out all liquid - key step, prevents watery sauce.\n2. Mix all ingredients in a bowl until smooth.\n3. Chill at least 30 minutes before serving.\n4. Serve with Beef Kabob / Gyro."}
+];
+
+function checkLayout(){
+  const w = document.body.offsetWidth || window.innerWidth;
+  if(w < 620){
+    document.body.classList.add("is-mobile");
+  } else {
+    document.body.classList.remove("is-mobile");
+  }
+  render();
+}
+
+window.addEventListener("resize", checkLayout);
+loadRecipes();
+</script>
+</body>
+</html>
