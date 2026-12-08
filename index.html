@@ -54,6 +54,7 @@ tbody td{padding:9px 10px;font-size:13px}
 /* Panels */
 .panel-wrap{display:none;padding:0 1rem 1rem}
 .panel-wrap.open{display:block}
+#confirmPanel.open{display:flex!important;padding:0}
 .panel{background:#fff;border:1px solid #e8e0d0;border-radius:6px;max-width:760px;margin:0 auto;overflow:hidden}
 .panel-header{background:#2c2416;color:#faf8f4;padding:1rem 1.25rem;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
 .panel-title{font-size:1.1rem;font-weight:normal;line-height:1.35}
@@ -231,18 +232,20 @@ tbody td{padding:9px 10px;font-size:13px}
         <select id="fCuisine">
           <option value="">-- Select --</option>
           <option>American</option><option>Asian</option><option>Greek</option>
-          <option>Indian</option><option>Mexican</option><option>Seafood</option>
+          <option>Indian</option><option>Italian</option><option>Mexican</option><option>Seafood</option>
           <option>Thai</option><option>Vietnamese</option><option>Other</option>
         </select>
       </div>
       <div class="form-group">
         <label>Protein</label>
-        <select id="fProtein">
-          <option value="">-- Select --</option>
-          <option>Beef</option><option>Chicken</option><option>Fish</option>
-          <option>Pork</option><option>Sauce</option><option>Shrimp</option>
-          <option>Vegetarian</option><option>Other</option>
-        </select>
+        <div id="fProtein" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding:6px 0">
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Beef"> Beef</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Chicken"> Chicken</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Fish"> Fish</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Pork"> Pork</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Shrimp"> Shrimp</label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:normal"><input type="checkbox" value="Other"> Other</label>
+        </div>
       </div>
       <div class="form-group">
         <label>Meal Type</label>
@@ -275,9 +278,21 @@ tbody td{padding:9px 10px;font-size:13px}
       </div>
     </div>
     <div class="panel-footer">
-      <button class="btn btn-gold" onclick="saveRecipe()">Save Recipe</button>
+      <button class="btn btn-gold" id="saveBtn" onclick="saveRecipe()">Save Recipe</button>
       <button class="btn" onclick="closeForm()">Cancel</button>
       <button class="btn" id="deleteBtn" style="margin-left:auto;color:#c0392b;border-color:#c0392b;display:none" onclick="deleteRecipe()">Delete Recipe</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel-wrap" id="confirmPanel" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(44,36,22,.5);z-index:100;align-items:center;justify-content:center">
+  <div class="panel" style="max-width:380px">
+    <div class="panel-header">
+      <div class="panel-title" id="confirmMsg">Are you sure?</div>
+    </div>
+    <div class="panel-footer">
+      <button class="btn" id="confirmOkBtn" style="color:#c0392b;border-color:#c0392b">Delete</button>
+      <button class="btn" onclick="closeConfirm()">Cancel</button>
     </div>
   </div>
 </div>
@@ -301,13 +316,14 @@ async function apiFetch(action, data={}) {
 async function loadRecipes() {
   try {
     const data = await apiFetch("getAll");
-    if (Array.isArray(data) && data.length > 0) {
+    if (Array.isArray(data)) {
       recipes = data;
+      if (data.length === 0) {
+        showStatus("No recipes found. If this seems wrong, check your connection before adding recipes (to avoid duplicate seeding).", true);
+      }
     } else {
-      // First load — seed with all 38 recipes
-      await seedRecipes();
-      const data2 = await apiFetch("getAll");
-      recipes = Array.isArray(data2) ? data2 : [];
+      showStatus("Error loading recipes - unexpected response. Not modifying your data.", true);
+      recipes = [];
     }
   } catch(e) {
     showStatus("Error loading recipes. Check connection.", true);
@@ -332,7 +348,7 @@ async function seedRecipes() {
 // ── Filters ───────────────────────────────────────────────────
 function buildFilters() {
   const cuisines = ["All",...[...new Set(recipes.map(r=>r.cuisine))].filter(Boolean).sort()];
-  const proteins = ["All",...[...new Set(recipes.map(r=>r.protein))].filter(Boolean).sort()];
+  const proteins = ["All",...[...new Set(recipes.flatMap(r=>(r.protein||"").split(",").map(p=>p.trim())))].filter(Boolean).sort()];
   const meals    = ["All",...[...new Set(recipes.map(r=>r.meal))].filter(Boolean).sort()];
   document.getElementById("cuisineF").innerHTML = cuisines.map(c=>`<button class="fb${fCuisine===c?" active":""}" onclick="setF('cuisine','${c}')">${c}</button>`).join("");
   document.getElementById("proteinF").innerHTML = proteins.map(p=>`<button class="fb${fProtein===p?" active":""}" onclick="setF('protein','${p}')">${p}</button>`).join("");
@@ -374,7 +390,6 @@ function starDisplay(avg){
 
 // Normalize text for search: lowercase, collapse spaces and line breaks
 function norm(s){return String(s||"").toLowerCase().replace(/\s+/g," ").trim();}
-
 // All searchable text for a recipe: name, tags, method, ingredients, instructions
 function searchText(r){
   const ings=Array.isArray(r.ingredients)?r.ingredients.join(" "):(r.ingredients||"");
@@ -385,9 +400,9 @@ function render(){
   const q=norm(document.getElementById("search").value);
   let rows=recipes.filter(r=>
     (fCuisine==="All"||r.cuisine===fCuisine)&&
-    (fProtein==="All"||r.protein===fProtein)&&
+    (fProtein==="All"||(r.protein||"").split(",").map(p=>p.trim()).includes(fProtein))&&
     (fMeal==="All"||r.meal===fMeal)&&
-    (!q||searchText(r).includes(q))
+    (!q||q.split(" ").every(w=>searchText(r).includes(w)))
   );
   rows.sort((a,b)=>{
     if(sCol==="avg_rating"){return(avgRating(a)-avgRating(b))*sDir;}
@@ -549,18 +564,18 @@ function renderCartBody(){
 }
 function clearCart(){cart.clear();updateCartBtn();renderCartBody();}
 function copyCart(){
-  if(!cart.size){alert("Shopping list is empty.");return;}
+  if(!cart.size){showStatus("Shopping list is empty.",true);setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);return;}
   const lines=[...cart].map(key=>{
     const[rid,idx]=key.split(":");
     const r=recipes.find(x=>String(x.id)===String(rid));
     return r?(Array.isArray(r.ingredients)?r.ingredients:[])[parseInt(idx)]:null;
   }).filter(Boolean);
-  navigator.clipboard.writeText(lines.join("\n")).then(()=>alert("Copied!")).catch(()=>{
-    const ta=document.createElement("textarea");ta.value=lines.join("\n");document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);alert("Copied!");
+  navigator.clipboard.writeText(lines.join("\n")).then(()=>{showStatus("Copied!");setTimeout(()=>document.getElementById("statusBar").style.display="none",2000);}).catch(()=>{
+    const ta=document.createElement("textarea");ta.value=lines.join("\n");document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);showStatus("Copied!");setTimeout(()=>document.getElementById("statusBar").style.display="none",2000);
   });
 }
 function printCart(){
-  if(!cart.size){alert("Shopping list is empty.");return;}
+  if(!cart.size){showStatus("Shopping list is empty.",true);setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);return;}
   const items=[...cart].map(key=>{
     const[rid,idx]=key.split(":");
     const r=recipes.find(x=>String(x.id)===String(rid));
@@ -580,7 +595,8 @@ function openForm(){
   document.getElementById("formTitle").textContent="Add New Recipe";
   document.getElementById("deleteBtn").style.display="none";
   ["fId","fName","fMethod","fIngredients","fInstructions"].forEach(id=>document.getElementById(id).value="");
-  ["fCuisine","fProtein","fMeal","fSpice"].forEach(id=>document.getElementById(id).value="");
+  ["fCuisine","fMeal","fSpice"].forEach(id=>document.getElementById(id).value="");
+  document.querySelectorAll("#fProtein input[type=checkbox]").forEach(cb=>cb.checked=false);
   closeRecipe();closeCart();
   const panel=document.getElementById("formPanel");
   panel.classList.add("open");
@@ -594,7 +610,8 @@ function openEditForm(id){
   document.getElementById("fId").value=r.id;
   document.getElementById("fName").value=r.name||"";
   document.getElementById("fCuisine").value=r.cuisine||"";
-  document.getElementById("fProtein").value=r.protein||"";
+  const proteinVals=(r.protein||"").split(",").map(p=>p.trim());
+  document.querySelectorAll("#fProtein input[type=checkbox]").forEach(cb=>cb.checked=proteinVals.includes(cb.value));
   document.getElementById("fMeal").value=r.meal||"";
   document.getElementById("fSpice").value=r.spice||"";
   document.getElementById("fMethod").value=r.method||"";
@@ -609,12 +626,15 @@ function openEditForm(id){
 function closeForm(){document.getElementById("formPanel").classList.remove("open");}
 
 async function saveRecipe(){
+  const btn=document.getElementById("saveBtn");
+  if(btn.disabled)return;
+  btn.disabled=true;
   const name=document.getElementById("fName").value.trim();
-  if(!name){alert("Recipe name is required.");return;}
+  if(!name){showStatus("Recipe name is required.",true);setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);btn.disabled=false;return;}
   const data={
     name,
     cuisine:document.getElementById("fCuisine").value,
-    protein:document.getElementById("fProtein").value,
+    protein:[...document.querySelectorAll("#fProtein input[type=checkbox]:checked")].map(cb=>cb.value).join(", "),
     meal:document.getElementById("fMeal").value,
     spice:document.getElementById("fSpice").value,
     method:document.getElementById("fMethod").value.trim(),
@@ -639,24 +659,30 @@ async function saveRecipe(){
     buildFilters();
     render();
     closeForm();
+    btn.disabled=false;
     setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);
-  }catch(e){showStatus("Error saving recipe.",true);}
+  }catch(e){showStatus("Error saving recipe.",true);btn.disabled=false;}
 }
 
-async function confirmDelete(id){
+function confirmDelete(id){
   const r=recipes.find(x=>String(x.id)===String(id));
   if(!r)return;
-  if(!confirm("Delete \""+r.name+"\"? This cannot be undone."))return;
-  showStatus("Deleting...");
-  try{
-    await apiFetch("delete",{id});
-    recipes=recipes.filter(x=>String(x.id)!==String(id));
-    document.getElementById("recipeCount").textContent=recipes.length+" recipes";
-    buildFilters();render();closeForm();
-    showStatus("Recipe deleted.");
-    setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);
-  }catch(e){showStatus("Error deleting recipe.",true);}
+  document.getElementById("confirmMsg").textContent='Delete "'+r.name+'"? This cannot be undone.';
+  document.getElementById("confirmPanel").classList.add("open");
+  document.getElementById("confirmOkBtn").onclick=async function(){
+    closeConfirm();
+    showStatus("Deleting...");
+    try{
+      await apiFetch("delete",{id});
+      recipes=recipes.filter(x=>String(x.id)!==String(id));
+      document.getElementById("recipeCount").textContent=recipes.length+" recipes";
+      buildFilters();render();closeForm();
+      showStatus("Recipe deleted.");
+      setTimeout(()=>document.getElementById("statusBar").style.display="none",3000);
+    }catch(e){showStatus("Error deleting recipe.",true);}
+  };
 }
+function closeConfirm(){document.getElementById("confirmPanel").classList.remove("open");}
 function deleteRecipe(){if(editingId)confirmDelete(editingId);}
 
 function showStatus(msg,isError=false){
